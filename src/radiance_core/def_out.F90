@@ -14,26 +14,30 @@
 MODULE def_out
 
 USE realtype_rd, ONLY: RealK
+USE, INTRINSIC :: iso_fortran_env, ONLY: real64
 
 IMPLICIT NONE
 
 
 TYPE StrOut
 
-! Fluxes and radiances calculated
-  REAL (RealK), ALLOCATABLE :: flux_direct(:, :, :)
+! Some accumlation arrays are now defined in real64,
+! regardless of the value of RealK. When summing in 
+! 32 bit, some contributions are smaller than epsilon,
+! introducing significant error during the accumulation.
+  REAL (real64), ALLOCATABLE :: flux_direct(:, :, :)
 !   Direct flux
-  REAL (RealK), ALLOCATABLE :: flux_down(:, :, :)
+  REAL (real64), ALLOCATABLE :: flux_down(:, :, :)
 !   Total downward flux
-  REAL (RealK), ALLOCATABLE :: flux_up(:, :, :)
+  REAL (real64), ALLOCATABLE :: flux_up(:, :, :)
 !   Upward flux
   REAL (RealK), ALLOCATABLE :: flux_div(:, :, :)
 !   Flux divergence
-  REAL (RealK), ALLOCATABLE :: flux_direct_clear(:, :, :)
+  REAL (real64), ALLOCATABLE :: flux_direct_clear(:, :, :)
 !   Clear-sky direct flux
-  REAL (RealK), ALLOCATABLE :: flux_down_clear(:, :, :)
+  REAL (real64), ALLOCATABLE :: flux_down_clear(:, :, :)
 !   Clear-sky downward flux
-  REAL (RealK), ALLOCATABLE :: flux_up_clear(:, :, :)
+  REAL (real64), ALLOCATABLE :: flux_up_clear(:, :, :)
 !   Clear-sky upward flux
   REAL (RealK), ALLOCATABLE :: flux_div_clear(:, :, :)
 !   Clear-sky flux divergence
