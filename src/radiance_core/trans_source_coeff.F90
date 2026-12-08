@@ -22,6 +22,7 @@ SUBROUTINE trans_source_coeff(control, n_profile                        &
      )
 
 
+  USE, INTRINSIC :: iso_fortran_env, ONLY: real32
   USE realtype_rd, ONLY: RealK
   USE rad_pcf, ONLY: ip_infra_red, ip_solar, ip_scf_solar_up,           &
                      ip_scf_solar_down, ip_direct_noscaling,            &
@@ -153,6 +154,36 @@ SUBROUTINE trans_source_coeff(control, n_profile                        &
 !       sum+ksi_0*lambda
     , one_m_ee0
 !       1-EXP(-lambda*tau)*EXP(-s*tau)
+
+! Variables for the cancellation-free form of the IR source coefficients
+  INTEGER :: n
+!       Loop variable for series
+  REAL (RealK) ::                                                       &
+      x2                                                                &
+!       x squared
+    , kappa
+!       (x*COTH(x/2)-2)/x**2
+  REAL (RealK), PARAMETER ::                                            &
+      phi_c(0:13) = [                                                   &
+        1.0_RealK, -1.0_RealK/2.0_RealK, 1.0_RealK/6.0_RealK,           &
+        -1.0_RealK/24.0_RealK, 1.0_RealK/120.0_RealK,                   &
+        -1.0_RealK/720.0_RealK, 1.0_RealK/5040.0_RealK,                 &
+        -1.0_RealK/40320.0_RealK, 1.0_RealK/362880.0_RealK,             &
+        -1.0_RealK/3628800.0_RealK, 1.0_RealK/39916800.0_RealK,         &
+        -1.0_RealK/479001600.0_RealK, 1.0_RealK/6227020800.0_RealK,     &
+        -1.0_RealK/87178291200.0_RealK ]                                &
+!       Taylor coefficients of (1-EXP(-x))/x
+    , kappa_c(0:6) = [                                                  &
+        1.0_RealK/6.0_RealK, -1.0_RealK/360.0_RealK,                    &
+        1.0_RealK/15120.0_RealK, -1.0_RealK/604800.0_RealK,             &
+        1.0_RealK/23950080.0_RealK,                                     &
+        -691.0_RealK/653837184000.0_RealK,                              &
+        1.0_RealK/37362124800.0_RealK ]                                 &
+!       Taylor coefficients of kappa in powers of x**2
+    , x_phi_switch = 0.5_RealK                                          &
+!       Below this x, phi is evaluated from its series
+    , x_kappa_switch = MERGE(2.0_RealK, 0.5_RealK, RealK == real32)
+!       Below this x, kappa is evaluated from its series
 
 
   INTEGER(KIND=jpim), PARAMETER :: zhook_in  = 0
@@ -321,6 +352,60 @@ SUBROUTINE trans_source_coeff(control, n_profile                        &
 !   of the Planckian function across the layer, and the second
 !   that for the second difference.
 
+    IF (control%l_cancellation_free_ir_source) THEN
+
+!     Cancellation-free form: the factors that vanish in thin layers
+!     are carried by phi(x) and kappa(x), with x = lambda*tau.
+      DO i=i_layer_first, i_layer_last
+        DO l=1, n_profile
+          x = lambda(l, i)*tau(l, i)
+          exponential = exp_lambda_tau(l, i)
+          IF (x < x_phi_switch) THEN
+            phi = phi_c(13)
+            DO n=12, 0, -1
+              phi = phi_c(n) + x*phi
+            END DO
+          ELSE
+            phi = (1.0_RealK-exponential)/x
+          END IF
+          source_coeff(l, i, ip_scf_ir_1d) = 2.0_RealK*phi              &
+            / (2.0_RealK + (sum(l, i)-lambda(l, i))*tau(l, i)*phi)
+        END DO
+      END DO
+
+      IF (control%l_ir_source_quad) THEN
+        DO i=i_layer_first, i_layer_last
+          DO l=1, n_profile
+            x = lambda(l, i)*tau(l, i)
+            x2 = x*x
+            exponential = exp_lambda_tau(l, i)
+            IF (x < x_phi_switch) THEN
+              phi = phi_c(13)
+              DO n=12, 0, -1
+                phi = phi_c(n) + x*phi
+              END DO
+            ELSE
+              phi = (1.0_RealK-exponential)/x
+            END IF
+            IF (x < x_kappa_switch) THEN
+              kappa = kappa_c(6)
+              DO n=5, 0, -1
+                kappa = kappa_c(n) + x2*kappa
+              END DO
+            ELSE
+              kappa = (x*(1.0_RealK+exponential)/(1.0_RealK-exponential) &
+                - 2.0_RealK)/x2
+            END IF
+            source_coeff(l, i, ip_scf_ir_2d) = -2.0_RealK*lambda(l, i)  &
+              *x*phi*kappa                                              &
+              / ((sum(l, i)+lambda(l, i))                               &
+              + (sum(l, i)-lambda(l, i))*exponential)
+          END DO
+        END DO
+      END IF
+
+    ELSE
+
     DO i=i_layer_first, i_layer_last
       DO l=1, n_profile
 
@@ -358,6 +443,8 @@ SUBROUTINE trans_source_coeff(control, n_profile                        &
             /(sum(l, i)*tau(l, i)+sq_eps_r)
         END DO
       END DO
+
+    END IF
 
     END IF
 

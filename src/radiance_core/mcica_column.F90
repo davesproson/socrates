@@ -287,11 +287,13 @@ SUBROUTINE mcica_column(ierr                                            &
   ELSE IF ( (i_scatter_method == ip_no_scatter_abs) .OR.                &
             (i_scatter_method == ip_no_scatter_ext) ) THEN
     CALL two_coeff_fast_lw(n_profile, 1, n_cloud_top-1                  &
-      , l_ir_source_quad, ss_prop%tau_clr                               &
+      , l_ir_source_quad, control%l_cancellation_free_ir_source         &
+      , ss_prop%tau_clr                                                 &
       , trans, source_coeff                                             &
       , nd_profile, nd_layer, 1, nd_layer_clr, nd_source_coeff)
     CALL two_coeff_fast_lw(n_profile, n_cloud_top, n_layer              &
-      , l_ir_source_quad, ss_prop%tau(:, :, 0)                          &
+      , l_ir_source_quad, control%l_cancellation_free_ir_source         &
+      , ss_prop%tau(:, :, 0)                                            &
       , trans, source_coeff                                             &
       , nd_profile, nd_layer, id_ct, nd_layer, nd_source_coeff)
     DO i=1, n_layer
@@ -512,7 +514,8 @@ SUBROUTINE mcica_column(ierr                                            &
             tau_gathered(l, 1)=ss_prop%tau(l_list(l,i,k), i, k)
           END DO
           CALL two_coeff_fast_lw(n_list(i,k), 1, 1                      &
-            , l_ir_source_quad, tau_gathered                            &
+            , l_ir_source_quad, control%l_cancellation_free_ir_source   &
+            , tau_gathered                                              &
             , trans_temp, source_coeff_temp                             &
             , nd_profile, 1, 1, 1, nd_source_coeff)
           DO l=1, n_list(i,k)
