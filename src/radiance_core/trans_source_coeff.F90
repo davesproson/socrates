@@ -14,7 +14,7 @@ CONTAINS
 SUBROUTINE trans_source_coeff(control, n_profile                        &
      , i_layer_first, i_layer_last                                      &
      , tau_dir, tau, sum, diff, lambda, sec_0, path_div                 &
-     , gamma_up, gamma_down                                             &
+     , gamma_up, gamma_down, omega, ksi_0                               &
      , trans, reflect, trans_0_dir, trans_0, source_coeff               &
      , nd_profile                                                       &
      , id_op_lt, id_op_lb, id_trs_lt, id_trs_lb                         &
@@ -79,8 +79,12 @@ SUBROUTINE trans_source_coeff(control, n_profile                        &
 !       Path scaling for spherical geometry
     , gamma_up(nd_profile, id_op_lt: id_op_lb)                          &
 !       Basic solar coefficient for upward radiation
-    , gamma_down(nd_profile, id_op_lt: id_op_lb)
+    , gamma_down(nd_profile, id_op_lt: id_op_lb)                        &
 !       Basic solar coefficient for downward radiation
+    , omega(nd_profile, id_op_lt: id_op_lb)                             &
+!       Albedo of single scattering
+    , ksi_0(nd_profile, id_op_lt: id_op_lb)
+!       Difference in solar scattering fractions
 
 ! Transmission and reflection coefficients and coefficients for
 ! source terms.
@@ -129,6 +133,27 @@ SUBROUTINE trans_source_coeff(control, n_profile                        &
       temp(nd_profile),                                                 &
       temp_in(nd_profile)
 
+! Variables for the non-singular form of the solar source coefficients
+  REAL (RealK) ::                                                       &
+      exp_lambda_tau(nd_profile, id_trs_lt: id_trs_lb)                  &
+!       Exponential of scaled optical depth, retained
+    , s_path(nd_profile)                                                &
+!       Secant of the solar zenith angle or scaled spherical path
+    , x                                                                 &
+!       ABS(lambda-s)*tau
+    , phi                                                               &
+!       (1-EXP(-x))/x
+    , big_E                                                           &
+!       (EXP(-s*tau)-EXP(-lambda*tau))/(lambda-s)
+    , k_fac                                                             &
+!       omega*s/((sum+lambda)*(1-exponential2*gamma2))
+    , m_fac                                                             &
+!       (sum-ksi_0*lambda)/(lambda+s)
+    , n_fac                                                             &
+!       sum+ksi_0*lambda
+    , one_m_ee0
+!       1-EXP(-lambda*tau)*EXP(-s*tau)
+
 
   INTEGER(KIND=jpim), PARAMETER :: zhook_in  = 0
   INTEGER(KIND=jpim), PARAMETER :: zhook_out = 1
@@ -153,6 +178,7 @@ SUBROUTINE trans_source_coeff(control, n_profile                        &
     CALL exp_v(n_profile, temp_in, temp)
     DO l=1, n_profile
       exponential=temp(l)
+      exp_lambda_tau(l, i)=exponential
       exponential2=exponential*exponential
       gamma=(sum(l, i)-lambda(l, i)) / (sum(l, i)+lambda(l, i))
       gamma2=gamma*gamma
@@ -172,7 +198,82 @@ SUBROUTINE trans_source_coeff(control, n_profile                        &
 !   top of the layer to give the source terms for the upward
 !   diffuse flux and the total downward flux.
 
-    IF (control%l_spherical_solar) THEN
+    IF (control%l_nonsingular_solar_source) THEN
+
+!     Non-singular form: the 1/(lambda-s) terms cancel 
+      DO i=i_layer_first, i_layer_last
+
+        IF (control%l_spherical_solar) THEN
+          DO l=1, n_profile
+            s_path(l) = path_div(l, i)
+          END DO
+        ELSE
+          DO l=1, n_profile
+            s_path(l) = sec_0(l)
+          END DO
+        END IF
+
+        DO l=1, n_profile
+          temp(l) = -tau(l,i)*s_path(l)
+        END DO
+
+        CALL exp_v(n_profile,temp,trans_0(1,i))
+
+        IF (.NOT. control%l_spherical_solar .AND.                       &
+            (control%i_direct_tau == ip_direct_noscaling .OR.           &
+             control%i_direct_tau == ip_direct_csr_scaling)) THEN
+          DO l=1, n_profile
+             temp(l) = -tau_dir(l,i)*sec_0(l)
+          END DO
+          CALL exp_v(n_profile,temp,trans_0_dir(1,i))
+        END IF
+
+        DO l=1, n_profile
+          temp_in(l) = -ABS(lambda(l, i)-s_path(l))*tau(l, i)
+        END DO
+        CALL exp_v(n_profile,temp_in,temp)
+
+        DO l=1, n_profile
+          x = -temp_in(l)
+
+          IF (x >= 0.5_RealK) THEN
+            phi = (1.0_RealK-temp(l))/x
+          ELSE IF (temp(l) == 1.0_RealK) THEN
+            phi = 1.0_RealK
+          ELSE
+            phi = (1.0_RealK-temp(l))/(-LOG(temp(l)))
+          END IF
+
+          exponential=exp_lambda_tau(l, i)
+          big_E = MAX(exponential, trans_0(l, i))*tau(l, i)*phi
+          gamma=(sum(l, i)-lambda(l, i)) / (sum(l, i)+lambda(l, i))
+          tmp_inv=1.0_RealK                                             &
+            / ( 1.0_RealK - (exponential*exponential)*(gamma*gamma) )
+          k_fac = omega(l, i)*s_path(l)*tmp_inv                         &
+            / (sum(l, i)+lambda(l, i))
+          m_fac = (sum(l, i)-ksi_0(l, i)*lambda(l, i))                  &
+            / (lambda(l, i)+s_path(l))
+          n_fac = sum(l, i)+ksi_0(l, i)*lambda(l, i)
+          one_m_ee0 = 1.0_RealK-exponential*trans_0(l, i)
+          source_coeff(l, i, ip_scf_solar_up) = k_fac                   &
+            *(one_m_ee0*m_fac - exponential*gamma*n_fac*big_E)
+          source_coeff(l, i, ip_scf_solar_down) = k_fac                 &
+            *(n_fac*big_E - exponential*gamma*one_m_ee0*m_fac)
+        END DO
+
+        IF (.NOT. control%l_spherical_solar) THEN
+          DO l=1, n_profile
+            source_coeff(l, i, ip_scf_solar_up)                         &
+              = source_coeff(l, i, ip_scf_solar_up) - reflect(l, i)
+            source_coeff(l, i, ip_scf_solar_down)                       &
+              = source_coeff(l, i, ip_scf_solar_down)                   &
+              + trans_0(l, i) - trans(l, i)
+          END DO
+        END IF
+
+      END DO
+
+    ELSE IF (control%l_spherical_solar) THEN
       DO i=i_layer_first, i_layer_last
         DO l=1, n_profile
           temp(l) = -tau(l,i)*path_div(l,i)
