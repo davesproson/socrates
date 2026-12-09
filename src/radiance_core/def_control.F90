@@ -387,9 +387,9 @@ TYPE StrCtrl
 !   Flag for rescaling
   LOGICAL :: l_spherical_solar                                    = .FALSE.
 !   Flag to use spherical geometry for the direct beam path
-  LOGICAL :: l_nonsingular_solar_source                           = .TRUE.
+  LOGICAL :: l_nonsingular_solar_source                           = .FALSE.
 !   Flag to use the non-singular form of the solar source coefficients
-  LOGICAL :: l_cancellation_free_ir_source                        = .TRUE.
+  LOGICAL :: l_cancellation_free_ir_source                        = .FALSE.
 !   Flag to use the cancellation-free form of the IR source coefficients
   LOGICAL :: l_grey_single                                        = .FALSE.
 !   Prevent unnecessary calculation of equivalent extinction with one term
