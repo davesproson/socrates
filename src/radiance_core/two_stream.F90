@@ -177,7 +177,8 @@ SUBROUTINE two_stream(ierr                                              &
   ELSE IF ( (i_scatter_method == ip_no_scatter_abs) .OR.                &
             (i_scatter_method == ip_no_scatter_ext) ) THEN
     CALL two_coeff_fast_lw(n_profile, 1, n_layer                        &
-      , l_ir_source_quad, tau                                           &
+      , l_ir_source_quad, control%l_cancellation_free_ir_source         &
+      , tau                                                             &
       , trans, source_coeff                                             &
       , nd_profile, nd_layer, 1, nd_layer, nd_source_coeff)
     reflect(1:n_profile, 1:n_layer)=0.0e+00_RealK
