@@ -4,7 +4,7 @@
 ! which you should have received as part of this distribution.
 ! *****************************COPYRIGHT*******************************
 
-MODULE vectlib_mod
+MODULE socrates_vectlib_mod
 
 ! Description:
 !   This routine acts as an interface to vector versions of intrinsic
@@ -15,7 +15,7 @@ USE realtype_rd, ONLY: RealK
 USE yomhook, ONLY: lhook, dr_hook
 USE parkind1, ONLY: jprb, jpim
 
-  CHARACTER(LEN=*), PARAMETER, PRIVATE :: ModuleName='VECTLIB_MOD'
+  CHARACTER(LEN=*), PARAMETER, PRIVATE :: ModuleName='SOCRATES_VECTLIB_MOD'
 
 CONTAINS
 
@@ -266,4 +266,4 @@ END SUBROUTINE asin_v
 
 !-----------------------------------------------------------
 
-END MODULE vectlib_mod
+END MODULE socrates_vectlib_mod
