@@ -282,7 +282,8 @@ SUBROUTINE triple_column(ierr                                           &
             (i_scatter_method == ip_no_scatter_ext) ) THEN
     CALL two_coeff_region_fast_lw(ierr                                  &
       , n_profile, n_layer, n_cloud_top                                 &
-      , l_ir_source_quad, n_source_coeff                                &
+      , l_ir_source_quad, control%l_cancellation_free_ir_source         &
+      , n_source_coeff                                                  &
       , n_cloud_type, frac_cloud                                        &
       , n_region, i_region_cloud, frac_region                           &
       , ss_prop%tau_clr, ss_prop%tau                                    &
