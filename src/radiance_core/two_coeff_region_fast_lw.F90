@@ -16,7 +16,8 @@ CHARACTER(LEN=*), PARAMETER, PRIVATE :: ModuleName = 'TWO_COEFF_REGION_FAST_LW_M
 CONTAINS
 SUBROUTINE two_coeff_region_fast_lw(ierr                                &
     , n_profile, n_layer, n_cloud_top                                   &
-    , l_ir_source_quad, n_source_coeff                                  &
+    , l_ir_source_quad, l_cancellation_free_ir_source                   &
+    , n_source_coeff                                                    &
     , n_cloud_type, frac_cloud                                          &
     , n_region, i_region_cloud, frac_region                             &
     , tau_clr, tau                                                      &
@@ -80,8 +81,10 @@ SUBROUTINE two_coeff_region_fast_lw(ierr                                &
 !       Regions in which types of clouds fall
 
   LOGICAL, INTENT(IN) ::                                                &
-      l_ir_source_quad
+      l_ir_source_quad                                                  &
 !       Use a quadratic source in the infra-red
+    , l_cancellation_free_ir_source
+!       Use the cancellation-free form of the IR source coefficients
 
 ! optical properties of layer:
   REAL (RealK), INTENT(IN) ::                                           &
@@ -157,13 +160,15 @@ SUBROUTINE two_coeff_region_fast_lw(ierr                                &
 ! the layers.
 
   CALL two_coeff_fast_lw(n_profile, 1, n_cloud_top-1                    &
-    , l_ir_source_quad, tau_clr                                         &
+    , l_ir_source_quad, l_cancellation_free_ir_source                   &
+    , tau_clr                                                           &
     , trans(1, 1, ip_region_clear)                                      &
     , source_coeff(1, 1, 1, ip_region_clear)                            &
     , nd_profile, nd_layer, 1, nd_layer_clr, nd_source_coeff            &
     )
   CALL two_coeff_fast_lw(n_profile, n_cloud_top, n_layer                &
-    , l_ir_source_quad, tau_clr                                         &
+    , l_ir_source_quad, l_cancellation_free_ir_source                   &
+    , tau_clr                                                           &
     , trans(1, 1, ip_region_clear)                                      &
     , source_coeff(1, 1, 1, ip_region_clear)                            &
     , nd_profile, nd_layer, id_ct, nd_layer, nd_source_coeff            &
@@ -235,7 +240,8 @@ SUBROUTINE two_coeff_region_fast_lw(ierr                                &
         END DO
 
         CALL two_coeff_fast_lw(n_list, i, i                             &
-          , l_ir_source_quad, tau_gathered                              &
+          , l_ir_source_quad, l_cancellation_free_ir_source             &
+          , tau_gathered                                                &
           , trans_temp                                                  &
           , source_coeff_temp                                           &
           , nd_profile, nd_layer, id_ct, nd_layer, nd_source_coeff      &
