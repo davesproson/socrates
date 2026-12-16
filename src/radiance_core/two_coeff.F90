@@ -127,8 +127,10 @@ SUBROUTINE two_coeff(ierr, control                                      &
 !       Difference of alpha_1 and alpha_2
     , gamma_up(nd_profile, id_op_lt: id_op_lb)                          &
 !       Basic solar coefficient for upward radiation
-    , gamma_down(nd_profile, id_op_lt: id_op_lb)
+    , gamma_down(nd_profile, id_op_lt: id_op_lb)                        &
 !       Basic solar coefficient for downward radiation
+    , ksi_0(nd_profile, id_op_lt: id_op_lb)
+!       Difference in solar scattering fractions
 
   REAL (RealK) ::                                                       &
        temp(nd_profile)
@@ -165,12 +167,13 @@ SUBROUTINE two_coeff(ierr, control                                      &
 ! Calculate the basic coefficients for the solar source terms.
   IF (isolir == ip_solar) THEN
 !   LAMBDA may be perturbed by this routine to avoid
-!   ill-conditioning for the singular zenith angle.
+!   ill-conditioning for the singular zenith angle (unless the
+!   non-singular form of the solar source coefficients is used).
     CALL solar_coefficient_basic(control                                &
       , n_profile, i_layer_first, i_layer_last                          &
       , omega, asymmetry, sec_0, path_div                               &
       , sum, diff, lambda                                               &
-      , gamma_up, gamma_down                                            &
+      , gamma_up, gamma_down, ksi_0                                     &
       , nd_profile, id_op_lt, id_op_lb, id_trs_lt, id_trs_lb            &
       )
   END IF
@@ -180,7 +183,7 @@ SUBROUTINE two_coeff(ierr, control                                      &
   CALL trans_source_coeff(control                                       &
     , n_profile, i_layer_first, i_layer_last                            &
     , tau_dir, tau, sum, diff, lambda, sec_0, path_div                  &
-    , gamma_up, gamma_down                                              &
+    , gamma_up, gamma_down, omega, ksi_0                                &
     , trans, reflect, trans_0_dir, trans_0, source_coeff                &
     , nd_profile                                                        &
     , id_op_lt, id_op_lb, id_trs_lt, id_trs_lb                          &
