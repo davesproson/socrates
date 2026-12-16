@@ -15,7 +15,7 @@ SUBROUTINE solar_coefficient_basic(control                              &
     , n_profile, i_layer_first, i_layer_last                            &
     , omega, asymmetry, sec_0, path_div                                 &
     , sum, diff, lambda                                                 &
-    , gamma_up, gamma_down                                              &
+    , gamma_up, gamma_down, ksi_0                                       &
     , nd_profile, id_lt, id_lb, id_trs_lt, id_trs_lb                    &
     )
 
@@ -80,8 +80,10 @@ SUBROUTINE solar_coefficient_basic(control                              &
   REAL (RealK), INTENT(OUT) ::                                          &
       gamma_up(nd_profile, id_lt: id_lb)                                &
 !       Coefficient for upward radiation
-    , gamma_down(nd_profile, id_lt: id_lb)
+    , gamma_down(nd_profile, id_lt: id_lb)                              &
 !       Coefficient for downwad radiation
+    , ksi_0(nd_profile, id_lt: id_lb)
+!       Difference in solar scattering fractions
 
 
 ! Local variables.
@@ -91,9 +93,7 @@ SUBROUTINE solar_coefficient_basic(control                              &
     , l
 !       Loop variable
   REAL (RealK) ::                                                       &
-      ksi_0(nd_profile, id_lt: id_lb)                                   &
-!       Difference in solar scattering fractions
-    , factor
+      factor
 !       Temporary variable
   REAL (RealK) ::                                                       &
       root_3
@@ -124,7 +124,10 @@ SUBROUTINE solar_coefficient_basic(control                              &
   tol_perturb=3.2e+01_RealK*EPSILON(sec_0(1))
 
 ! If LAMBDA is too close to SEC_0 it must be perturbed.
-  IF (control%l_spherical_solar) THEN
+  IF (control%l_nonsingular_solar_source) THEN
+    ! If we're using the non-singular solar source, no perturbation is needed.
+    CONTINUE
+  ELSE IF (control%l_spherical_solar) THEN
     DO i=i_layer_first, i_layer_last
       DO l=1, n_profile
         IF (ABS(lambda(l, i)-path_div(l, i)) < tol_perturb) THEN
@@ -194,7 +197,10 @@ SUBROUTINE solar_coefficient_basic(control                              &
 
 
 ! Determine the basic solar coefficients for the two-stream equations.
-  IF (control%l_spherical_solar) THEN
+  IF (control%l_nonsingular_solar_source) THEN
+    ! These terms are not used in the non-singular formulation
+    CONTINUE
+  ELSE IF (control%l_spherical_solar) THEN
     DO i=i_layer_first, i_layer_last
       DO l=1, n_profile
         factor=0.5e+00_RealK*omega(l, i)*path_div(l, i)                 &
